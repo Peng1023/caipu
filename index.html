@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>智能菜谱系统</title>
+
+  <style>
+    body{
+      font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;
+      margin:0;
+      background:#f6f6f6;
+    }
+
+    .wrap{max-width:420px;margin:0 auto;padding:16px}
+
+    h1{font-size:20px;margin:10px 0}
+
+    .btn{
+      width:100%;
+      padding:14px;
+      margin:8px 0;
+      border-radius:12px;
+      border:1px solid #ddd;
+      background:#fff;
+      font-size:15px;
+    }
+
+    .card{
+      background:#fff;
+      padding:16px;
+      border-radius:14px;
+      margin-top:12px;
+      box-shadow:0 2px 10px rgba(0,0,0,0.05);
+    }
+
+    .title{font-size:18px;font-weight:600}
+    .meta{font-size:13px;color:#666;margin-top:6px}
+    .ing{font-size:13px;color:#444;margin-top:10px;line-height:1.5}
+
+    .small{font-size:12px;color:#888;margin-top:6px}
+
+    .row{display:flex;gap:8px;margin-top:10px}
+    .row button{flex:1}
+
+    .log-item{
+      background:#fff;
+      padding:10px;
+      border-radius:10px;
+      margin-top:8px;
+      font-size:13px;
+    }
+
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+
+  <h1>🍜 智能菜谱系统</h1>
+
+  <button class="btn" onclick="smartPick()">
+    🎯 智能推荐今天吃什么
+  </button>
+
+  <div id="result"></div>
+
+  <h3 style="margin-top:20px">📌 今日记录</h3>
+  <div id="log"></div>
+
+</div>
+
+<script>
+
+const RECIPES = [
+  {id:1,n:"青椒土豆丝",c:"素菜",ing:["土豆","青椒","蒜"]},
+  {id:2,n:"西红柿炒鸡蛋",c:"家常菜",ing:["番茄","鸡蛋"]},
+  {id:3,n:"麻婆豆腐",c:"家常菜",ing:["豆腐","肉末","豆瓣酱"]},
+  {id:4,n:"黄焖鸡",c:"荤菜",ing:["鸡腿","土豆","酱"]},
+  {id:5,n:"牛肉炒青椒",c:"荤菜",ing:["牛肉","青椒"]},
+  {id:6,n:"清炒生菜",c:"素菜",ing:["生菜","蒜"]},
+  {id:7,n:"水煮肉片",c:"荤菜",ing:["猪肉","豆芽","辣椒"]},
+  {id:8,n:"番茄牛腩",c:"荤菜",ing:["牛腩","番茄"]},
+  {id:9,n:"蛋炒饭",c:"主食",ing:["米饭","鸡蛋"]},
+  {id:10,n:"酸辣土豆丝",c:"素菜",ing:["土豆","辣椒"]},
+];
+
+let counts = JSON.parse(localStorage.getItem("counts") || "{}");
+let logs = JSON.parse(localStorage.getItem("logs") || "[]");
+
+function save(){
+  localStorage.setItem("counts",JSON.stringify(counts));
+  localStorage.setItem("logs",JSON.stringify(logs));
+}
+
+/**
+ * 智能评分系统
+ */
+function score(r){
+  const freq = counts[r.id] || 0;
+
+  // 最近吃过惩罚
+  let lastIndex = logs.findIndex(x=>x.id===r.id);
+  let recentPenalty = lastIndex === -1 ? 0 : (10 - lastIndex);
+
+  let score = 0;
+
+  // 喜欢度
+  score += freq * 2;
+
+  // 去重
+  score -= recentPenalty;
+
+  // 分类平衡（简单版）
+  let recentCats = logs.slice(0,3).map(x=>x.c);
+  let same = recentCats.filter(c=>c===r.c).length;
+  score -= same * 2;
+
+  return score;
+}
+
+/**
+ * 智能推荐
+ */
+function smartPick(){
+
+  let scored = RECIPES.map(r=>({
+    r,
+    s:score(r)
+  }));
+
+  scored.sort((a,b)=>b.s-a.s);
+
+  let top = scored.slice(0,4);
+
+  let pick = top[Math.floor(Math.random()*top.length)].r;
+
+  showResult(pick);
+}
+
+function showResult(r){
+
+  document.getElementById("result").innerHTML = `
+    <div class="card">
+      <div class="title">${r.n}</div>
+      <div class="meta">分类：${r.c} ｜ 做过 ${counts[r.id]||0} 次</div>
+      <div class="ing">食材：${r.ing.join(" / ")}</div>
+
+      <div class="row">
+        <button class="btn" onclick="smartPick()">换一个</button>
+        <button class="btn" onclick="eat(${r.id},'${r.n}','${r.c}')">就吃这个</button>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * 记录吃饭
+ */
+function eat(id,name,cat){
+
+  counts[id] = (counts[id]||0) + 1;
+
+  logs.unshift({
+    id,
+    n:name,
+    c:cat,
+    t:new Date().toLocaleString()
+  });
+
+  save();
+  renderLog();
+
+  alert("已记录：" + name);
+}
+
+/**
+ * 渲染日志
+ */
+function renderLog(){
+
+  document.getElementById("log").innerHTML =
+    logs.slice(0,8).map(l=>`
+      <div class="log-item">
+        🍽 ${l.n} ｜ ${l.c}<br/>
+        <span style="color:#888">${l.t}</span>
+      </div>
+    `).join("");
+
+}
+
+renderLog();
+
+</script>
+
+</body>
+</html>
